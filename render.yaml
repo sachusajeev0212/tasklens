@@ -1,0 +1,33 @@
+services:
+  - type: web
+    name: tasklens-api
+    runtime: node
+    rootDir: TaskLens-se
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MONGO_URI
+        sync: false
+      - key: FRONTEND_URL
+        value: https://tasklens-ui.onrender.com
+
+  - type: web
+    name: tasklens-ui
+    runtime: static
+    rootDir: TaskLens-fe
+    buildCommand: npm install && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: VITE_API_URL
+        fromService:
+          type: web
+          name: tasklens-api
+          property: url
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

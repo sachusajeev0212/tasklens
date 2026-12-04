@@ -1,0 +1,36 @@
+{
+  "tasks": [],
+  "categories": [
+    {
+      "id": 1,
+      "name": "Frontend",
+      "color": "#3b82f6",
+      "badge": "bg-blue-50 text-blue-700 border-blue-200"
+    },
+    {
+      "id": 2,
+      "name": "Backend",
+      "color": "#10b981",
+      "badge": "bg-emerald-50 text-emerald-700 border-emerald-200"
+    },
+    {
+      "id": 3,
+      "name": "Design",
+      "color": "#8b5cf6",
+      "badge": "bg-purple-50 text-purple-700 border-purple-200"
+    },
+    {
+      "id": 4,
+      "name": "DevOps",
+      "color": "#f59e0b",
+      "badge": "bg-amber-50 text-amber-700 border-amber-200"
+    },
+    {
+      "id": 5,
+      "name": "QA Testing",
+      "color": "#ec4899",
+      "badge": "bg-pink-50 text-pink-700 border-pink-200"
+    }
+  ],
+  "notifications": []
+}

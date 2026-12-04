@@ -1,0 +1,15 @@
+TaskLens Express + MongoDB API
+
+Setup:
+1. Copy .env.example to .env and set MONGO_URI.
+2. Run npm install.
+3. Run npm start. The API listens on http://localhost:5000 (or Render's PORT).
+
+Endpoints:
+- GET/POST /tasks; PATCH/DELETE /tasks/:id
+- GET/POST /categories; DELETE /categories/:id
+- GET/POST /notifications; PATCH /notifications/:id
+- PATCH /notifications/read-all; DELETE /notifications
+- GET / for API health
+
+The API seeds the default categories when the MongoDB categories collection is empty.
