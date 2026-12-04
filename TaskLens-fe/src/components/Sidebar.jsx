@@ -1,101 +1,48 @@
 import React from 'react';
+import { NavLink } from 'react-router-dom';
 import {
   LayoutDashboard,
-  Columns3,
-  ListTodo,
-  Milestone,
-  Tags,
+  Users,
   BarChart3,
+  Tags,
   Bell,
-  MessageSquare,
-  Settings,
   X,
-  Sparkles,
-  Layers
+  Layers,
+  CheckCircle2,
+  ListTodo,
+  LogOut,
+  ShieldCheck,
+  UserCheck
 } from 'lucide-react';
 import { useTasks } from '../context/TaskContext';
+import { useAuth } from '../context/AuthContext';
 
 const Sidebar = ({ isOpen, onClose }) => {
   const {
-    viewMode,
-    setViewMode,
     setIsCategoryModalOpen,
     setIsNotificationsDrawerOpen,
     unreadCount,
     selectedSprint,
-    setSelectedSprint
+    setSelectedSprint,
+    apiConnected
   } = useTasks();
+  const { user, isManager, logout } = useAuth();
 
-  const navItems = [
-    {
-      id: 'dashboard',
-      label: 'Sprint Workboard',
-      icon: LayoutDashboard,
-      active: viewMode === 'kanban',
-      onClick: () => {
-        setViewMode('kanban');
-      }
-    },
-    {
-      id: 'kanban',
-      label: 'Live Kanban',
-      icon: Columns3,
-      active: viewMode === 'kanban',
-      onClick: () => setViewMode('kanban')
-    },
-    {
-      id: 'tasks',
-      label: 'Task List',
-      icon: ListTodo,
-      active: viewMode === 'list',
-      onClick: () => setViewMode('list')
-    },
-    {
-      id: 'sprints',
-      label: 'Sprint Planning',
-      icon: Milestone,
-      active: selectedSprint !== 'All Sprints',
-      badge: 'Sprint 24',
-      onClick: () => {
-        setSelectedSprint(selectedSprint === 'Sprint 24' ? 'All Sprints' : 'Sprint 24');
-      }
-    },
-    {
-      id: 'categories',
-      label: 'Categories',
-      icon: Tags,
-      active: false,
-      onClick: () => {
-        setIsCategoryModalOpen(true);
-      }
-    },
-    {
-      id: 'notifications',
-      label: 'Notifications',
-      icon: Bell,
-      active: false,
-      badge: unreadCount > 0 ? String(unreadCount) : null,
-      onClick: () => {
-        setIsNotificationsDrawerOpen(true);
-      }
-    },
-    {
-      id: 'feedback',
-      label: 'Feedback',
-      icon: MessageSquare,
-      active: false
-    },
-    {
-      id: 'settings',
-      label: 'Settings',
-      icon: Settings,
-      active: false
-    }
+  const managerLinks = [
+    { to: '/manager', label: 'Manager Dashboard', icon: LayoutDashboard, end: true },
+    { to: '/manager/team', label: 'Team Members', icon: Users },
+    { to: '/manager/analytics', label: 'Team Analytics', icon: BarChart3 }
   ];
+
+  const employeeLinks = [
+    { to: '/employee', label: 'My Workspace', icon: ListTodo, end: true },
+    { to: '/employee/progress', label: 'My Progress', icon: CheckCircle2 }
+  ];
+
+  const routeLinks = isManager ? managerLinks : employeeLinks;
 
   return (
     <>
-      {/* Mobile Backdrop */}
       {isOpen && (
         <div
           onClick={onClose}
@@ -103,31 +50,27 @@ const Sidebar = ({ isOpen, onClose }) => {
         />
       )}
 
-      {/* Sidebar Container */}
       <aside
         className={`fixed lg:static top-0 bottom-0 left-0 z-50 w-64 bg-[#0a162e] text-slate-300 flex flex-col justify-between border-r border-slate-800/80 transition-transform duration-300 ease-in-out shrink-0 select-none ${
           isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >
-        {/* Top: Brand Header */}
         <div className="p-5 flex flex-col">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              {/* Brand Logo */}
               <div className="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center text-white shadow-lg shadow-blue-600/30">
                 <Layers className="w-5 h-5 stroke-[2.2]" />
               </div>
               <div>
                 <h1 className="font-black text-white text-lg tracking-tight leading-none">
-                  TaskLens
+                  TeamTask
                 </h1>
                 <span className="text-[10px] text-slate-400 font-medium tracking-wide">
-                  Sprint Management
+                  TaskLens MERN Suite
                 </span>
               </div>
             </div>
 
-            {/* Mobile close button */}
             <button
               onClick={onClose}
               className="lg:hidden p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800"
@@ -135,83 +78,123 @@ const Sidebar = ({ isOpen, onClose }) => {
               <X className="w-5 h-5" />
             </button>
           </div>
+
+          <div className="mt-4 px-3 py-2 rounded-xl bg-slate-900/80 border border-slate-800 flex items-center gap-2">
+            {isManager ? (
+              <ShieldCheck className="w-4 h-4 text-blue-400 shrink-0" />
+            ) : (
+              <UserCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+            )}
+            <div className="min-w-0">
+              <div className="text-[11px] font-bold text-white truncate">{user?.name}</div>
+              <div className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">
+                {isManager ? 'Manager Portal' : 'Employee Portal'}
+              </div>
+            </div>
+          </div>
         </div>
 
-        {/* Center: Navigation Links */}
         <div className="flex-1 overflow-y-auto px-3.5 py-2 space-y-1 scrollbar-none">
-          {navItems.map((item) => {
+          <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            Navigation
+          </div>
+
+          {routeLinks.map((item) => {
             const Icon = item.icon;
             return (
-              <button
-                key={item.id}
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
                 onClick={() => {
-                  if (item.onClick) item.onClick();
                   if (window.innerWidth < 1024) onClose();
                 }}
-                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                  item.active
-                    ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30 font-bold'
-                    : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
-                }`}
+                className={({ isActive }) =>
+                  `w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                    isActive
+                      ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30 font-bold'
+                      : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
+                  }`
+                }
               >
                 <div className="flex items-center gap-3">
-                  <Icon className={`w-4 h-4 ${item.active ? 'text-white' : 'text-slate-400'}`} />
+                  <Icon className="w-4 h-4" />
                   <span>{item.label}</span>
                 </div>
-
-                {item.badge && (
-                  <span
-                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                      item.badge === 'Sprint 24'
-                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                        : 'bg-rose-500 text-white'
-                    }`}
-                  >
-                    {item.badge}
-                  </span>
-                )}
-              </button>
+              </NavLink>
             );
           })}
+
+          <div className="px-3 pt-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            Workspace Tools
+          </div>
+
+          {isManager && (
+            <button
+              onClick={() => {
+                setIsCategoryModalOpen(true);
+                if (window.innerWidth < 1024) onClose();
+              }}
+              className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800/60 transition-all cursor-pointer"
+            >
+              <div className="flex items-center gap-3">
+                <Tags className="w-4 h-4 text-slate-400" />
+                <span>Categories</span>
+              </div>
+            </button>
+          )}
+
+          <button
+            onClick={() => {
+              setIsNotificationsDrawerOpen(true);
+              if (window.innerWidth < 1024) onClose();
+            }}
+            className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800/60 transition-all cursor-pointer"
+          >
+            <div className="flex items-center gap-3">
+              <Bell className="w-4 h-4 text-slate-400" />
+              <span>Notifications</span>
+            </div>
+            {unreadCount > 0 && (
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500 text-white">
+                {unreadCount}
+              </span>
+            )}
+          </button>
+
+          <button
+            onClick={() => {
+              setSelectedSprint(selectedSprint === 'Sprint 24' ? 'All Sprints' : 'Sprint 24');
+              if (window.innerWidth < 1024) onClose();
+            }}
+            className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800/60 transition-all cursor-pointer"
+          >
+            <div className="flex items-center gap-3">
+              <Layers className="w-4 h-4 text-slate-400" />
+              <span>Active Sprint</span>
+            </div>
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+              {selectedSprint === 'All Sprints' ? 'All' : selectedSprint}
+            </span>
+          </button>
         </div>
 
-        {/* Bottom: Visual Graphic Banner Card */}
-        <div className="p-3.5 m-3 rounded-2xl bg-[#122244] border border-blue-900/40 relative overflow-hidden text-white shadow-inner">
-          <div className="relative z-10">
-            <h4 className="text-xs font-bold leading-snug">
-              Reduce Bottlenecks.
-            </h4>
-            <h4 className="text-xs font-bold leading-snug text-blue-300">
-              Improve Sprint Flow.
-            </h4>
-            <p className="text-[10px] text-slate-300 mt-1 leading-relaxed">
-              Deliver high-quality software on time, every sprint.
-            </p>
+        <div className="p-3.5 m-3 rounded-2xl bg-[#122244] border border-blue-900/40 relative overflow-hidden text-white shadow-inner space-y-3">
+          <div className="flex items-center justify-between text-[10px] font-bold">
+            <span className="text-slate-300">Persistence</span>
+            <span className={`flex items-center gap-1 ${apiConnected ? 'text-emerald-400' : 'text-amber-300'}`}>
+              <span className={`w-1.5 h-1.5 rounded-full ${apiConnected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-300'}`} />
+              {apiConnected ? 'MongoDB Atlas' : 'Local Storage'}
+            </span>
           </div>
 
-          {/* SVG Illustration */}
-          <div className="mt-3 pt-2 border-t border-blue-900/40 flex justify-center items-center">
-            <svg
-              className="w-full h-16 text-blue-400/80"
-              viewBox="0 0 200 80"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              <rect x="70" y="8" width="60" height="42" rx="4" fill="#1e3a6e" stroke="#3b82f6" strokeWidth="1.5" />
-              <line x1="78" y1="18" x2="110" y2="18" stroke="#60a5fa" strokeWidth="2" strokeLinecap="round" />
-              <line x1="78" y1="26" x2="102" y2="26" stroke="#93c5fd" strokeWidth="1.5" strokeLinecap="round" />
-              <rect x="78" y="33" width="16" height="10" rx="2" fill="#2563eb" />
-              <rect x="100" y="33" width="16" height="10" rx="2" fill="#10b981" />
-              <circle cx="45" cy="24" r="7" fill="#fbbf24" />
-              <path d="M36 46C36 38 41 34 45 34C49 34 54 38 54 46V54H36V46Z" fill="#3b82f6" />
-              <path d="M47 38L62 30" stroke="#fbbf24" strokeWidth="2.5" strokeLinecap="round" />
-              <circle cx="155" cy="28" r="7" fill="#f472b6" />
-              <path d="M146 50C146 42 151 38 155 38C159 38 164 42 164 50V56H146V50Z" fill="#8b5cf6" />
-              <rect x="25" y="54" width="150" height="4" rx="2" fill="#334155" />
-              <rect x="35" y="58" width="4" height="18" rx="1" fill="#1e293b" />
-              <rect x="160" y="58" width="4" height="18" rx="1" fill="#1e293b" />
-            </svg>
-          </div>
+          <button
+            onClick={logout}
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-slate-900/80 hover:bg-rose-600/90 border border-slate-700/80 hover:border-rose-500 text-xs font-bold text-slate-200 hover:text-white transition-all cursor-pointer"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span>Switch Role / Sign Out</span>
+          </button>
         </div>
       </aside>
     </>

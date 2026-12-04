@@ -11,9 +11,9 @@ import {
   RotateCcw,
   Plus
 } from 'lucide-react';
-import { toast } from 'react-toastify';
 import { useTasks } from '../context/TaskContext';
-import { formatDate, isOverdue, priorityConfig, fireCelebration } from '../utils/helpers';
+import { useAuth } from '../context/AuthContext';
+import { formatDate, isOverdue, priorityConfig } from '../utils/helpers';
 import DefaultAvatar from './DefaultAvatar';
 
 const TaskListView = () => {
@@ -26,6 +26,7 @@ const TaskListView = () => {
     updateTask,
     openCreateModal
   } = useTasks();
+  const { isManager } = useAuth();
 
   const [sortField, setSortField] = useState('dueDate');
   const [sortAsc, setSortAsc] = useState(true);
@@ -40,29 +41,16 @@ const TaskListView = () => {
   };
 
   const handleResolveTask = async (task) => {
-    try {
-      const updatedSubtasks = task.subtasks?.map(s => ({ ...s, completed: true })) || [];
-      await updateTask(task.id, {
-        status: 'Completed',
-        subtasks: updatedSubtasks,
-        resolvedAt: new Date().toISOString()
-      });
-      fireCelebration();
-      toast.success(`Task "${task.title}" resolved!`);
-    } catch (e) {
-      toast.error('Failed to resolve task');
-    }
+    const updatedSubtasks = task.subtasks?.map((s) => ({ ...s, completed: true })) || [];
+    await updateTask(task.id, {
+      status: 'Completed',
+      subtasks: updatedSubtasks,
+      resolvedAt: new Date().toISOString()
+    });
   };
 
   const handleReopenTask = async (task) => {
-    try {
-      await updateTask(task.id, {
-        status: 'In Progress'
-      });
-      toast.info(`Task reopened to In Progress.`);
-    } catch (e) {
-      toast.error('Failed to reopen task');
-    }
+    await updateTask(task.id, { status: 'In Progress' });
   };
 
   const sortedTasks = [...filteredTasks].sort((a, b) => {
@@ -77,25 +65,26 @@ const TaskListView = () => {
   });
 
   return (
-    <div className="bg-white dark:bg-slate-850 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden animate-fade-in transition-colors">
-      {/* Table Header Bar */}
+    <div className="bg-white dark:bg-slate-800/90 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden animate-fade-in transition-colors">
       <div className="p-4 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
         <div>
           <h3 className="font-extrabold text-sm text-slate-900 dark:text-white">
-            Sprint Task List
+            Team Task List
           </h3>
           <p className="text-[11px] text-slate-500 font-medium">
             Showing {sortedTasks.length} task{sortedTasks.length === 1 ? '' : 's'} matching current criteria
           </p>
         </div>
 
-        <button
-          onClick={openCreateModal}
-          className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>Add Task</span>
-        </button>
+        {isManager && (
+          <button
+            onClick={openCreateModal}
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Assign Task</span>
+          </button>
+        )}
       </div>
 
       <div className="overflow-x-auto">
@@ -128,7 +117,7 @@ const TaskListView = () => {
               </th>
               <th className="py-3 px-4 cursor-pointer select-none" onClick={() => handleSort('dueDate')}>
                 <div className="flex items-center gap-1.5">
-                  <span>Due Date</span>
+                  <span>Deadline</span>
                   <ArrowUpDown className="w-3.5 h-3.5" />
                 </div>
               </th>
@@ -144,12 +133,17 @@ const TaskListView = () => {
                 const overdue = isOverdue(task.dueDate, task.status);
                 const priorityStyle = priorityConfig[task.priority] || priorityConfig.Medium;
 
-                const categoryObj = categories.find(c => c.name === task.category);
-                const categoryBadge = categoryObj?.badge || 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-200';
+                const categoryObj = categories.find((c) => c.name === task.category);
+                const categoryBadge =
+                  categoryObj?.badge ||
+                  'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-200';
 
                 const totalSub = task.subtasks?.length || 0;
-                const completedSub = task.subtasks?.filter(s => s.completed).length || 0;
-                const assigneeName = typeof task.assignee === 'object' ? (task.assignee?.name || 'Unassigned') : (task.assignee || 'Unassigned');
+                const completedSub = task.subtasks?.filter((s) => s.completed).length || 0;
+                const assigneeName =
+                  typeof task.assignee === 'object'
+                    ? task.assignee?.name || 'Unassigned'
+                    : task.assignee || 'Unassigned';
 
                 return (
                   <tr
@@ -158,7 +152,6 @@ const TaskListView = () => {
                       isCompleted ? 'bg-emerald-50/15 dark:bg-emerald-950/10' : ''
                     }`}
                   >
-                    {/* Title */}
                     <td className="py-3.5 px-4 font-semibold">
                       <div className="max-w-xs">
                         <div
@@ -179,14 +172,12 @@ const TaskListView = () => {
                       </div>
                     </td>
 
-                    {/* Category */}
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-lg border ${categoryBadge}`}>
                         {task.category}
                       </span>
                     </td>
 
-                    {/* Status */}
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       <span
                         className={`text-[10px] font-bold px-2.5 py-1 rounded-full ${
@@ -199,24 +190,24 @@ const TaskListView = () => {
                             : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
                         }`}
                       >
-                        {task.status}
+                        {task.status === 'To Do' ? 'Pending' : task.status}
                       </span>
                     </td>
 
-                    {/* Priority */}
                     <td className="py-3.5 px-4 whitespace-nowrap">
-                      <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md border flex items-center gap-1 w-fit ${priorityStyle.badge}`}>
+                      <span
+                        className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md border flex items-center gap-1 w-fit ${priorityStyle.badge}`}
+                      >
                         <span className={`w-1.5 h-1.5 rounded-full ${priorityStyle.dot}`} />
                         <span>{task.priority}</span>
                       </span>
                     </td>
 
-                    {/* Due Date */}
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       {overdue ? (
                         <span className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 px-2 py-0.5 rounded-md border border-rose-200 dark:border-rose-900">
                           <AlertTriangle className="w-3 h-3" />
-                          <span>{formatDate(task.dueDate)}</span>
+                          <span>Overdue · {formatDate(task.dueDate)}</span>
                         </span>
                       ) : (
                         <span className="text-[11px] text-slate-600 dark:text-slate-400 flex items-center gap-1">
@@ -226,7 +217,6 @@ const TaskListView = () => {
                       )}
                     </td>
 
-                    {/* Subtasks */}
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       {totalSub > 0 ? (
                         <div className="flex items-center gap-1.5 text-[11px]">
@@ -240,7 +230,6 @@ const TaskListView = () => {
                       )}
                     </td>
 
-                    {/* Assignee Default Avatar */}
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       <div className="flex items-center gap-1.5" title={assigneeName}>
                         <DefaultAvatar name={assigneeName} size="xs" />
@@ -250,10 +239,8 @@ const TaskListView = () => {
                       </div>
                     </td>
 
-                    {/* Actions */}
                     <td className="py-3.5 px-4 whitespace-nowrap text-right">
                       <div className="flex items-center justify-end gap-1.5">
-                        {/* Quick Resolve Button */}
                         {isCompleted ? (
                           <button
                             onClick={() => handleReopenTask(task)}
@@ -267,14 +254,13 @@ const TaskListView = () => {
                           <button
                             onClick={() => handleResolveTask(task)}
                             className="flex items-center gap-1 text-[11px] font-bold text-white bg-emerald-600 hover:bg-emerald-700 active:scale-95 px-2.5 py-1 rounded-lg shadow-xs transition-all cursor-pointer"
-                            title="Mark this task as Resolved"
+                            title="Mark this task as Completed"
                           >
                             <CheckCircle2 className="w-3 h-3 stroke-[2.5]" />
-                            <span>Resolve</span>
+                            <span>Complete</span>
                           </button>
                         )}
 
-                        {/* View Details */}
                         <button
                           onClick={() => openDetailsModal(task)}
                           className="p-1 text-slate-400 hover:text-blue-600 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer"
@@ -283,23 +269,25 @@ const TaskListView = () => {
                           <Eye className="w-3.5 h-3.5" />
                         </button>
 
-                        {/* Edit */}
-                        <button
-                          onClick={() => openEditModal(task)}
-                          className="p-1 text-slate-400 hover:text-blue-600 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer"
-                          title="Edit Task"
-                        >
-                          <Edit2 className="w-3.5 h-3.5" />
-                        </button>
+                        {isManager && (
+                          <>
+                            <button
+                              onClick={() => openEditModal(task)}
+                              className="p-1 text-slate-400 hover:text-blue-600 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                              title="Edit Task"
+                            >
+                              <Edit2 className="w-3.5 h-3.5" />
+                            </button>
 
-                        {/* Delete */}
-                        <button
-                          onClick={() => confirmDeleteTask(task)}
-                          className="p-1 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-                          title="Delete Task"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                            <button
+                              onClick={() => confirmDeleteTask(task)}
+                              className="p-1 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                              title="Delete Task"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -312,18 +300,22 @@ const TaskListView = () => {
                     <CheckSquare className="w-6 h-6 stroke-[1.5]" />
                   </div>
                   <div className="text-sm font-bold text-slate-700 dark:text-slate-300">
-                    No tasks yet
+                    No matching tasks found
                   </div>
                   <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
-                    Your sprint board is currently empty. Click "New Task" above or below to start planning your sprint.
+                    {isManager
+                      ? 'Adjust your filters or assign a new task to get started.'
+                      : 'No assigned tasks match your current filters.'}
                   </p>
-                  <button
-                    onClick={openCreateModal}
-                    className="mt-4 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer inline-flex items-center gap-1.5"
-                  >
-                    <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-                    <span>Create Your First Task</span>
-                  </button>
+                  {isManager && (
+                    <button
+                      onClick={openCreateModal}
+                      className="mt-4 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer inline-flex items-center gap-1.5"
+                    >
+                      <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                      <span>Assign New Task</span>
+                    </button>
+                  )}
                 </td>
               </tr>
             )}

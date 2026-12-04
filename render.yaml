@@ -12,6 +12,8 @@ services:
         value: production
       - key: MONGO_URI
         sync: false
+      - key: JWT_SECRET
+        generateValue: true
       - key: FRONTEND_URL
         value: https://tasklens-ui.onrender.com
 

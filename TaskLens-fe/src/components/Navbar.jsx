@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   Menu,
   ChevronDown,
@@ -7,13 +7,13 @@ import {
   Plus,
   Moon,
   Sun,
-  Download,
-  RotateCcw
+  LogOut
 } from 'lucide-react';
 import { useTasks } from '../context/TaskContext';
+import { useAuth } from '../context/AuthContext';
 import DefaultAvatar from './DefaultAvatar';
 
-const Navbar = ({ onToggleSidebar }) => {
+const Navbar = ({ onToggleSidebar, title, subtitle }) => {
   const {
     openCreateModal,
     darkMode,
@@ -23,11 +23,17 @@ const Navbar = ({ onToggleSidebar }) => {
     unreadCount,
     setIsNotificationsDrawerOpen
   } = useTasks();
+  const { user, isManager, logout } = useAuth();
+
+  const todayFormatted = new Date().toLocaleDateString('en-US', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric'
+  });
 
   return (
     <header className="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 transition-colors px-4 sm:px-6 py-3">
       <div className="flex items-center justify-between gap-4">
-        {/* Left: Hamburger & Page Title */}
         <div className="flex items-center gap-3">
           <button
             onClick={onToggleSidebar}
@@ -39,17 +45,18 @@ const Navbar = ({ onToggleSidebar }) => {
 
           <div>
             <h1 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight leading-none">
-              Sprint Dashboard
+              {title || (isManager ? 'Manager Dashboard' : 'Employee Dashboard')}
             </h1>
             <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5 leading-none">
-              Monitor your sprint performance & tasks in real-time
+              {subtitle ||
+                (isManager
+                  ? 'Assign tasks, monitor team productivity & track deadlines'
+                  : 'View assigned tasks, check deadlines & update progress')}
             </p>
           </div>
         </div>
 
-        {/* Right: Controls, Dropdowns & Profile */}
         <div className="flex items-center gap-2 sm:gap-3">
-          {/* Sprints Dropdown */}
           <div className="relative hidden md:block">
             <select
               value={selectedSprint}
@@ -64,22 +71,21 @@ const Navbar = ({ onToggleSidebar }) => {
             <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-2.5 pointer-events-none" />
           </div>
 
-          {/* Date Indicator Badge */}
           <div className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold shadow-xs">
-            <span>26 Oct 2026</span>
+            <span>{todayFormatted}</span>
             <Calendar className="w-3.5 h-3.5 text-slate-400" />
           </div>
 
-          {/* New Task Action Button */}
-          <button
-            onClick={openCreateModal}
-            className="flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 sm:py-2 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-bold rounded-xl shadow-md shadow-blue-600/20 transition-all cursor-pointer"
-          >
-            <Plus className="w-4 h-4 stroke-[2.5]" />
-            <span className="hidden sm:inline">New Task</span>
-          </button>
+          {isManager && (
+            <button
+              onClick={openCreateModal}
+              className="flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 sm:py-2 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-bold rounded-xl shadow-md shadow-blue-600/20 transition-all cursor-pointer"
+            >
+              <Plus className="w-4 h-4 stroke-[2.5]" />
+              <span className="hidden sm:inline">Assign Task</span>
+            </button>
+          )}
 
-          {/* Notification Bell with Badge */}
           <button
             onClick={() => setIsNotificationsDrawerOpen(true)}
             className="relative p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer"
@@ -93,7 +99,6 @@ const Navbar = ({ onToggleSidebar }) => {
             )}
           </button>
 
-          {/* Theme Mode Toggle */}
           <button
             onClick={toggleDarkMode}
             className="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer"
@@ -102,17 +107,27 @@ const Navbar = ({ onToggleSidebar }) => {
             {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
           </button>
 
-          {/* Admin Profile Area with Default Avatar (No external photos) */}
           <div className="flex items-center gap-2 pl-2 border-l border-slate-200 dark:border-slate-800">
-            <DefaultAvatar name="Admin User" size="md" className="bg-blue-600 text-white shadow-xs" />
+            <DefaultAvatar name={user?.name || 'User'} size="md" />
             <div className="hidden sm:block text-left">
               <span className="text-xs font-bold text-slate-900 dark:text-white block leading-tight">
-                Hi, Admin
+                {user?.name || 'User'}
               </span>
-              <span className="text-[10px] text-slate-400 dark:text-slate-500 font-medium block leading-tight">
-                Administrator
+              <span
+                className={`text-[10px] font-bold uppercase tracking-wider block leading-tight ${
+                  isManager ? 'text-blue-600 dark:text-blue-400' : 'text-emerald-600 dark:text-emerald-400'
+                }`}
+              >
+                {user?.role || 'member'}
               </span>
             </div>
+            <button
+              onClick={logout}
+              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
+              title="Sign Out"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
           </div>
         </div>
       </div>

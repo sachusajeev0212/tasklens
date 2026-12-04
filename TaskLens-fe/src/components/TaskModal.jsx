@@ -3,7 +3,6 @@ import {
   X,
   Plus,
   Trash2,
-  Calendar,
   AlertCircle,
   Tag,
   User,
@@ -19,6 +18,7 @@ const TaskModal = () => {
     setIsTaskModalOpen,
     taskToEdit,
     categories,
+    members,
     createTask,
     updateTask
   } = useTasks();
@@ -30,7 +30,7 @@ const TaskModal = () => {
   const [status, setStatus] = useState('To Do');
   const [sprint, setSprint] = useState('Sprint 24');
   const [dueDate, setDueDate] = useState('');
-  const [assigneeName, setAssigneeName] = useState('');
+  const [selectedMemberId, setSelectedMemberId] = useState('');
   const [tagsInput, setTagsInput] = useState('');
   const [subtasks, setSubtasks] = useState([]);
   const [newSubtaskText, setNewSubtaskText] = useState('');
@@ -40,12 +40,23 @@ const TaskModal = () => {
     if (taskToEdit) {
       setTitle(taskToEdit.title || '');
       setDescription(taskToEdit.description || '');
-      setCategory(taskToEdit.category || (categories[0]?.name || 'Frontend'));
+      setCategory(taskToEdit.category || categories[0]?.name || 'Frontend');
       setPriority(taskToEdit.priority || 'Medium');
       setStatus(taskToEdit.status || 'To Do');
       setSprint(taskToEdit.sprint || 'Sprint 24');
       setDueDate(taskToEdit.dueDate || '');
-      setAssigneeName(typeof taskToEdit.assignee === 'object' ? (taskToEdit.assignee?.name || '') : (taskToEdit.assignee || ''));
+
+      const matchedMember = members.find(
+        (m) =>
+          String(m.id) === String(taskToEdit.assigneeId || taskToEdit.assignee?.id || '') ||
+          m.email?.toLowerCase() === taskToEdit.assignee?.email?.toLowerCase() ||
+          m.name?.toLowerCase() ===
+            (typeof taskToEdit.assignee === 'object'
+              ? taskToEdit.assignee?.name
+              : taskToEdit.assignee
+            )?.toLowerCase()
+      );
+      setSelectedMemberId(matchedMember ? String(matchedMember.id) : '');
       setTagsInput(taskToEdit.tags?.join(', ') || '');
       setSubtasks(taskToEdit.subtasks || []);
     } else {
@@ -56,12 +67,13 @@ const TaskModal = () => {
       setStatus('To Do');
       setSprint('Sprint 24');
       setDueDate(new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10));
-      setAssigneeName('');
+      const firstEmployee = members.find((m) => m.role === 'employee') || members[0];
+      setSelectedMemberId(firstEmployee ? String(firstEmployee.id) : '');
       setTagsInput('');
       setSubtasks([]);
     }
     setNewSubtaskText('');
-  }, [taskToEdit, isTaskModalOpen, categories]);
+  }, [taskToEdit, isTaskModalOpen, categories, members]);
 
   if (!isTaskModalOpen) return null;
 
@@ -75,7 +87,7 @@ const TaskModal = () => {
   };
 
   const handleRemoveSubtask = (id) => {
-    setSubtasks(subtasks.filter(s => s.id !== id));
+    setSubtasks(subtasks.filter((s) => s.id !== id));
   };
 
   const handleSubmit = async (e) => {
@@ -88,8 +100,21 @@ const TaskModal = () => {
     setIsSubmitting(true);
     try {
       const parsedTags = tagsInput
-        ? tagsInput.split(',').map(t => t.trim()).filter(Boolean)
+        ? tagsInput
+            .split(',')
+            .map((t) => t.trim())
+            .filter(Boolean)
         : [];
+
+      const pickedMember = members.find((m) => String(m.id) === String(selectedMemberId));
+      const assigneePayload = pickedMember
+        ? {
+            id: String(pickedMember.id),
+            name: pickedMember.name,
+            email: pickedMember.email,
+            department: pickedMember.department
+          }
+        : { name: 'Unassigned' };
 
       const payload = {
         title: title.trim(),
@@ -99,9 +124,8 @@ const TaskModal = () => {
         status,
         sprint,
         dueDate: dueDate || null,
-        assignee: {
-          name: assigneeName.trim() || 'Unassigned'
-        },
+        assigneeId: pickedMember ? String(pickedMember.id) : null,
+        assignee: assigneePayload,
         tags: parsedTags,
         subtasks
       };
@@ -113,8 +137,8 @@ const TaskModal = () => {
       }
 
       setIsTaskModalOpen(false);
-    } catch (err) {
-      // toast shown in context
+    } catch {
+      // handled in context
     } finally {
       setIsSubmitting(false);
     }
@@ -123,14 +147,13 @@ const TaskModal = () => {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-fade-in">
       <div className="bg-white dark:bg-slate-800 rounded-3xl shadow-2xl max-w-xl w-full overflow-hidden border border-slate-200 dark:border-slate-700 animate-scale-in max-h-[90vh] flex flex-col">
-        {/* Header */}
         <div className="p-5 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between shrink-0">
           <div>
             <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
-              {taskToEdit ? 'Edit Task' : 'Create New Sprint Task'}
+              {taskToEdit ? 'Edit & Reassign Task' : 'Create & Assign Team Task'}
             </h2>
             <p className="text-xs text-slate-500 font-medium">
-              Fill in the sprint delivery details below
+              Assign deliverables, set deadlines, and track subtasks
             </p>
           </div>
           <button
@@ -141,9 +164,7 @@ const TaskModal = () => {
           </button>
         </div>
 
-        {/* Form Body */}
         <form onSubmit={handleSubmit} className="overflow-y-auto p-5 sm:p-6 space-y-4 flex-1 text-xs">
-          {/* Title */}
           <div>
             <label className="block text-slate-700 dark:text-slate-200 font-bold mb-1">
               Task Title <span className="text-rose-500">*</span>
@@ -153,12 +174,11 @@ const TaskModal = () => {
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Implement user login session and JWT cookie verification"
+              placeholder="e.g. Implement user login session and JWT verification"
               className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2 text-xs text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:border-blue-500 outline-none"
             />
           </div>
 
-          {/* Description */}
           <div>
             <label className="block text-slate-700 dark:text-slate-200 font-bold mb-1">
               Description
@@ -172,7 +192,6 @@ const TaskModal = () => {
             />
           </div>
 
-          {/* Category & Sprint */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
               <label className="block text-slate-700 dark:text-slate-200 font-bold mb-1">
@@ -213,7 +232,6 @@ const TaskModal = () => {
             </div>
           </div>
 
-          {/* Status & Priority */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
               <label className="block text-slate-700 dark:text-slate-200 font-bold mb-1">
@@ -224,7 +242,7 @@ const TaskModal = () => {
                 onChange={(e) => setStatus(e.target.value)}
                 className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2 text-xs text-slate-900 dark:text-slate-100 focus:border-blue-500 outline-none cursor-pointer"
               >
-                <option value="To Do">To Do</option>
+                <option value="To Do">Pending (To Do)</option>
                 <option value="In Progress">In Progress</option>
                 <option value="In Review">In Review</option>
                 <option value="Completed">Completed</option>
@@ -251,40 +269,41 @@ const TaskModal = () => {
             </div>
           </div>
 
-          {/* Due Date & Assignee Name (No images) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
               <label className="block text-slate-700 dark:text-slate-200 font-bold mb-1">
-                Due Date
+                Deadline / Due Date
               </label>
-              <div className="relative">
-                <input
-                  type="date"
-                  value={dueDate}
-                  onChange={(e) => setDueDate(e.target.value)}
-                  className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2 text-xs text-slate-900 dark:text-slate-100 focus:border-blue-500 outline-none cursor-pointer"
-                />
-              </div>
+              <input
+                type="date"
+                value={dueDate}
+                onChange={(e) => setDueDate(e.target.value)}
+                className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2 text-xs text-slate-900 dark:text-slate-100 focus:border-blue-500 outline-none cursor-pointer"
+              />
             </div>
 
             <div>
               <label className="block text-slate-700 dark:text-slate-200 font-bold mb-1">
-                Assignee
+                Assign to Team Member
               </label>
               <div className="relative">
-                <input
-                  type="text"
-                  value={assigneeName}
-                  onChange={(e) => setAssigneeName(e.target.value)}
-                  placeholder="e.g. Sarah Jenkins"
-                  className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2 pl-8 text-xs text-slate-900 dark:text-slate-100 focus:border-blue-500 outline-none"
-                />
+                <select
+                  value={selectedMemberId}
+                  onChange={(e) => setSelectedMemberId(e.target.value)}
+                  className="w-full appearance-none bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2 pl-8 pr-8 text-xs text-slate-900 dark:text-slate-100 focus:border-blue-500 outline-none cursor-pointer"
+                >
+                  <option value="">Unassigned</option>
+                  {members.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name} ({m.department || m.role})
+                    </option>
+                  ))}
+                </select>
                 <User className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5 pointer-events-none" />
               </div>
             </div>
           </div>
 
-          {/* Tags */}
           <div>
             <label className="block text-slate-700 dark:text-slate-200 font-bold mb-1">
               Tags (comma separated)
@@ -298,7 +317,6 @@ const TaskModal = () => {
             />
           </div>
 
-          {/* Subtasks Checklist */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <label className="font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1">
@@ -354,7 +372,6 @@ const TaskModal = () => {
             )}
           </div>
 
-          {/* Footer Submit */}
           <div className="pt-4 border-t border-slate-100 dark:border-slate-700 flex items-center justify-end gap-2.5">
             <button
               type="button"
@@ -369,7 +386,7 @@ const TaskModal = () => {
               className="px-5 py-2 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white rounded-xl font-bold text-xs shadow-md shadow-blue-600/20 transition-all cursor-pointer flex items-center gap-1.5"
             >
               <Plus className="w-4 h-4 stroke-[2.5]" />
-              <span>{taskToEdit ? 'Save Changes' : 'Create Task'}</span>
+              <span>{taskToEdit ? 'Save Changes' : 'Assign Task'}</span>
             </button>
           </div>
         </form>

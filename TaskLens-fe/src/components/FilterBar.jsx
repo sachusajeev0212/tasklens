@@ -8,11 +8,12 @@ import {
   RotateCcw,
   Download,
   ChevronDown,
-  SlidersHorizontal,
-  Settings
+  Settings,
+  Users
 } from 'lucide-react';
 import { useTasks } from '../context/TaskContext';
-import { exportTasksToCSV, exportTasksToJSON } from '../utils/helpers';
+import { useAuth } from '../context/AuthContext';
+import { exportTasksToCSV, exportTasksToJSON, isOverdue } from '../utils/helpers';
 
 const FilterBar = () => {
   const {
@@ -24,29 +25,38 @@ const FilterBar = () => {
     setSelectedPriority,
     selectedCategory,
     setSelectedCategory,
+    selectedAssignee,
+    setSelectedAssignee,
     categories,
+    members,
     tasks,
     searchQuery,
     setSearchQuery,
     handleResetDemo,
     setIsCategoryModalOpen
   } = useTasks();
+  const { isManager } = useAuth();
 
   const [showExportMenu, setShowExportMenu] = useState(false);
 
-  const statusOptions = ['All', 'To Do', 'In Progress', 'In Review', 'Completed'];
+  const statusOptions = [
+    { id: 'All', label: 'All' },
+    { id: 'To Do', label: 'Pending' },
+    { id: 'In Progress', label: 'In Progress' },
+    { id: 'In Review', label: 'In Review' },
+    { id: 'Completed', label: 'Completed' },
+    { id: 'Overdue', label: 'Overdue' }
+  ];
 
   return (
     <div className="bg-white dark:bg-slate-800/90 rounded-2xl p-3 sm:p-4 border border-slate-200/80 dark:border-slate-700/80 shadow-xs flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3.5 transition-colors">
-      {/* 1. Search Box & Status Filter Pills */}
       <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3 flex-1">
-        {/* Search input */}
-        <div className="relative min-w-[220px] max-w-sm">
+        <div className="relative min-w-[200px] max-w-sm">
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search tasks, tags..."
+            placeholder="Search tasks, tags, assignees..."
             className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-1.5 pl-8 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:bg-white dark:focus:bg-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 dark:focus:ring-blue-950 outline-none transition-all"
           />
           <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5 pointer-events-none" />
@@ -60,27 +70,30 @@ const FilterBar = () => {
           )}
         </div>
 
-        {/* Status filter tabs */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 scrollbar-none">
           {statusOptions.map((status) => {
             const count =
-              status === 'All'
+              status.id === 'All'
                 ? tasks.length
-                : tasks.filter(t => t.status === status).length;
+                : status.id === 'Overdue'
+                ? tasks.filter((t) => isOverdue(t.dueDate, t.status)).length
+                : tasks.filter((t) => t.status === status.id).length;
 
-            const isActive = selectedStatus === status;
+            const isActive = selectedStatus === status.id;
 
             return (
               <button
-                key={status}
-                onClick={() => setSelectedStatus(status)}
+                key={status.id}
+                onClick={() => setSelectedStatus(status.id)}
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
                   isActive
-                    ? 'bg-blue-600 text-white shadow-xs font-bold'
+                    ? status.id === 'Overdue'
+                      ? 'bg-rose-600 text-white shadow-xs font-bold'
+                      : 'bg-blue-600 text-white shadow-xs font-bold'
                     : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700/60'
                 }`}
               >
-                <span>{status}</span>
+                <span>{status.label}</span>
                 <span
                   className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
                     isActive
@@ -96,9 +109,25 @@ const FilterBar = () => {
         </div>
       </div>
 
-      {/* 2. Category, Priority, View Modes & Export */}
       <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap justify-between xl:justify-end">
-        {/* Category Dropdown + Manage Button */}
+        {isManager && (
+          <div className="relative">
+            <select
+              value={selectedAssignee}
+              onChange={(e) => setSelectedAssignee(e.target.value)}
+              className="appearance-none bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold rounded-xl px-3 py-1.5 pr-7 outline-none cursor-pointer hover:border-slate-300 dark:hover:border-slate-600 transition-colors"
+            >
+              <option value="All">All Members</option>
+              {members.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+            <Users className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-2.5 pointer-events-none" />
+          </div>
+        )}
+
         <div className="flex items-center gap-1">
           <div className="relative">
             <select
@@ -116,16 +145,17 @@ const FilterBar = () => {
             <Tag className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-2.5 pointer-events-none" />
           </div>
 
-          <button
-            onClick={() => setIsCategoryModalOpen(true)}
-            className="p-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 rounded-xl transition-colors cursor-pointer"
-            title="Manage Categories"
-          >
-            <Settings className="w-3.5 h-3.5" />
-          </button>
+          {isManager && (
+            <button
+              onClick={() => setIsCategoryModalOpen(true)}
+              className="p-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 rounded-xl transition-colors cursor-pointer"
+              title="Manage Categories"
+            >
+              <Settings className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
 
-        {/* Priority Dropdown */}
         <div className="relative">
           <select
             value={selectedPriority}
@@ -141,7 +171,6 @@ const FilterBar = () => {
           <AlertCircle className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-2.5 pointer-events-none" />
         </div>
 
-        {/* View Mode Toggle: Kanban vs List */}
         <div className="flex items-center bg-slate-100 dark:bg-slate-900 p-0.5 rounded-xl border border-slate-200/80 dark:border-slate-700/80">
           <button
             onClick={() => setViewMode('kanban')}
@@ -169,7 +198,6 @@ const FilterBar = () => {
           </button>
         </div>
 
-        {/* Export Dropdown */}
         <div className="relative">
           <button
             onClick={() => setShowExportMenu(!showExportMenu)}
@@ -202,14 +230,15 @@ const FilterBar = () => {
           )}
         </div>
 
-        {/* Reset / Clear Data button */}
-        <button
-          onClick={handleResetDemo}
-          className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer"
-          title="Reset / Clear all tasks"
-        >
-          <RotateCcw className="w-3.5 h-3.5" />
-        </button>
+        {isManager && (
+          <button
+            onClick={handleResetDemo}
+            className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer"
+            title="Restore local demo data"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+          </button>
+        )}
       </div>
     </div>
   );
